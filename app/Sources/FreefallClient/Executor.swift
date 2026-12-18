@@ -865,8 +865,19 @@ public final class Executor {
 
     /// The running process for an app bundle path. Replaceable in tests.
     public var runningPID: (String) -> pid_t? = { path in
-        let url = URL(fileURLWithPath: path).standardizedFileURL
-        return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL == url }?.processIdentifier
+        let url = URL(fileURLWithPath: path)
+        return NSWorkspace.shared.runningApplications.first { app in
+            app.bundleURL.map { Executor.sameBundle($0, url) } ?? false
+        }?.processIdentifier
+    }
+
+    /// Whether two bundle paths name the same app, links resolved: on recent
+    /// macOS /Applications/Safari.app is a link into the Safari cryptex, and
+    /// the running Safari reports its bundle at the link's target, so a plain
+    /// comparison never matched and Background keys after `open "Safari"`
+    /// came back as no_target_app.
+    static func sameBundle(_ a: URL, _ b: URL) -> Bool {
+        a.standardizedFileURL.resolvingSymlinksInPath().path == b.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
     /// The app a Background `open` launched that was not in the running list

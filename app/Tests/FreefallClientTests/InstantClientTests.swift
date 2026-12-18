@@ -282,4 +282,16 @@ import Testing
         let key = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true)!
         #expect(UserInputTap.observe(.keyDown, key, time: 1)?.x == nil)
     }
+
+    @Test func aLinkedAppBundleMatchesItsRunningCopy() throws {
+        // /Applications/Safari.app is a link to where the running Safari reports its bundle.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("Real/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(Executor.sameBundle(link, real))
+        #expect(Executor.sameBundle(URL(fileURLWithPath: link.path + "/"), real))
+        #expect(!Executor.sameBundle(link, dir.appendingPathComponent("Real/Other.app")))
+    }
 }
