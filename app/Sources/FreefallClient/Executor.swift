@@ -865,10 +865,20 @@ public final class Executor {
 
     /// The running process for an app bundle path. Replaceable in tests.
     public var runningPID: (String) -> pid_t? = { path in
-        let target = Executor.bundlePath(URL(fileURLWithPath: path))
-        return NSWorkspace.shared.runningApplications.first { app in
-            app.bundleURL.map { Executor.bundlePath($0) == target } ?? false
-        }?.processIdentifier
+        Executor.pickPID(path, NSWorkspace.shared.runningApplications.map { ($0.bundleURL, $0.processIdentifier) })
+    }
+
+    /// An exact bundle path wins; the link-resolved path counts only when it
+    /// names one process, so which app gets the next key never depends on
+    /// the order macOS lists running apps in.
+    static func pickPID(_ path: String, _ apps: [(bundle: URL?, pid: pid_t)]) -> pid_t? {
+        let url = URL(fileURLWithPath: path)
+        if let exact = apps.first(where: { $0.bundle?.standardizedFileURL.path == url.standardizedFileURL.path }) {
+            return exact.pid
+        }
+        let target = bundlePath(url)
+        let linked = apps.filter { $0.bundle.map { bundlePath($0) == target } ?? false }
+        return linked.count == 1 ? linked[0].pid : nil
     }
 
     /// Whether two bundle paths name the same app, links resolved: on recent

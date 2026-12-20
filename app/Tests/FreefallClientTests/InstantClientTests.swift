@@ -307,4 +307,27 @@ import Testing
         #expect(Executor.sameBundle(link, real))
         #expect(Executor.bundlePath(link) == Executor.bundlePath(real))
     }
+
+    @Test func theFollowUpKeyGoesToTheSameProcessWhateverTheListingOrder() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let real = dir.appendingPathComponent("System/Safari.app"), link = dir.appendingPathComponent("Safari.app")
+        let copy = dir.appendingPathComponent("Copy.app")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "System/Safari.app")
+        try FileManager.default.createSymbolicLink(atPath: copy.path, withDestinationPath: "System/Safari.app")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let running: [(bundle: URL?, pid: pid_t)] = [(real, 1), (link, 2)]
+        for apps in [running, running.reversed()] {
+            // The exact path wins over a copy that only matches through the link.
+            #expect(Executor.pickPID(link.path, apps) == 2)
+            #expect(Executor.pickPID(real.path, apps) == 1)
+            // Two processes behind the link and no exact match: no guess.
+            #expect(Executor.pickPID(copy.path, apps) == nil)
+        }
+        // One process behind the link: the macOS 26 Safari case.
+        let single: [[(bundle: URL?, pid: pid_t)]] = [[(real, 1)], [(nil, 9), (real, 1)], [(real, 1), (nil, 9)]]
+        for apps in single {
+            #expect(Executor.pickPID(link.path, apps) == 1)
+        }
+    }
 }
